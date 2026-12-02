@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>FNA SCM | Finance Monitoring</title>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+:root{--navy:#14243a;--blue:#2463eb;--green:#15803d;--bg:#f3f6fb;--line:#e4eaf2;--muted:#64748b;--red:#b91c1c}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font:14px/1.5 Inter,Segoe UI,Arial,sans-serif;color:#172033}
+header{background:linear-gradient(120deg,#14243a,#234a75);color:white;padding:20px 26px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+h1{margin:0;font-size:22px}header p{margin:4px 0 0;color:#d6e3f3}.wrap{max-width:1500px;margin:auto;padding:20px}
+button{border:0;border-radius:8px;padding:10px 14px;cursor:pointer;font-weight:650;background:var(--blue);color:white}button:disabled{opacity:.5;cursor:not-allowed}
+.secondary{background:#e9eff8;color:#23344c}.danger{background:#fee2e2;color:#991b1b}.success{background:#dcfce7;color:#166534}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}.tab{border:1px solid var(--line);background:white;color:#23344c}.tab.active{background:var(--navy);color:white}
+.panel,.stat{background:white;border:1px solid var(--line);border-radius:13px;padding:17px;box-shadow:0 3px 12px #1e293b08;margin-bottom:15px}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-bottom:15px}.stat small{color:var(--muted)}.stat strong{display:block;font-size:26px;margin-top:4px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}.field{display:flex;flex-direction:column;gap:5px}.field label{font-weight:650;font-size:13px}.field input,.field select,.field textarea{width:100%;border:1px solid #cfd8e5;border-radius:8px;padding:10px;background:white;color:#172033;font:inherit}.field textarea{min-height:78px;resize:vertical}
+.hidden{display:none!important}.muted,.hint{color:var(--muted)}.hint{font-size:12px;margin:5px 0}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.section-title{font-size:16px;margin:0 0 12px}
+.tablewrap{overflow:auto}table{width:100%;border-collapse:collapse;min-width:720px}th,td{padding:10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}th{background:#f8fafc;color:#475569;font-size:12px;text-transform:uppercase}
+.pill{display:inline-block;border-radius:99px;padding:3px 8px;font-size:11px;font-weight:700;background:#fff1d6;color:#925d00}.pill.done{background:#dcfce7;color:#166534}
+.rowitem{display:grid;grid-template-columns:2fr 1.2fr 1.4fr 1fr 38px;gap:8px;align-items:end;margin:8px 0;padding:10px;background:#f8fafc;border-radius:9px}.rowitem.invoice{grid-template-columns:2fr 1fr 1.4fr 38px}
+.filters,.search-section{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}.filters input,.filters select,.search-section input{padding:9px;border:1px solid #cfd8e5;border-radius:8px;background:white}
+.masterlist{max-height:300px;overflow:auto;border:1px solid var(--line);border-radius:8px}.masterlist div{padding:8px 10px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:8px}
+#loginView{max-width:430px;margin:7vh auto;padding:24px}.notice{padding:11px 13px;background:#eff6ff;border:1px solid #bfdbfe;border-radius:9px;margin-bottom:14px;color:#1e40af}
+.toast{padding:10px 12px;border-radius:8px;margin:10px 0;background:#ecfdf5;color:#166534}.error{background:#fef2f2;color:#991b1b}
+@media(max-width:800px){.stats{grid-template-columns:repeat(2,1fr)}.grid{grid-template-columns:1fr}.wrap{padding:12px}.rowitem,.rowitem.invoice{grid-template-columns:1fr 1fr}.rowitem button{grid-column:2;justify-self:end}}
+</style>
+</head>
+<body>
+<section id="loginView" class="panel">
+<h1>FNA SCM</h1><p class="muted">Finance Monitoring & Staff Reporting</p>
+<div class="notice">Silakan login menggunakan akun yang telah dibuat oleh Admin.</div>
+<div class="field"><label>Email</label><input id="loginEmail" type="email" autocomplete="username" placeholder="nama@perusahaan.com"></div>
+<div class="field" style="margin-top:10px"><label>Password</label><input id="loginPassword" type="password" autocomplete="current-password" placeholder="Password"></div>
+<div class="actions"><button id="loginBtn">Login</button><button class="secondary" id="forgotBtn" type="button">Lupa password</button></div><p id="loginMessage" class="hint"></p>
+</section>
+<div id="appView" class="hidden">
+<header><div><h1>📋 FNA SCM — Finance Monitoring</h1><p>Laporan harian, invoice supplier, kendala purchasing & outlet</p></div>
+<div><span id="userBadge"></span> <button class="secondary" id="logoutBtn">Logout</button></div></header>
+<div class="wrap">
+<div id="globalMessage"></div>
+<nav class="tabs">
+<button class="tab active" data-tab="dashboard">Dashboard</button><button class="tab" data-tab="input">Input Laporan</button><button class="tab" data-tab="data">Data Laporan</button><button class="tab admin-only hidden" data-tab="master">Master Data</button>
+</nav>
+<section id="dashboard">
+<div class="stats"><div class="stat"><small>Total laporan</small><strong id="sTotal">0</strong></div><div class="stat"><small>Invoice supplier</small><strong id="sInv">0</strong></div><div class="stat"><small>Kendala purchasing</small><strong id="sPur">0</strong></div><div class="stat"><small>Kendala outlet</small><strong id="sOut">0</strong></div></div>
+<div class="panel"><h3 class="section-title">Ringkasan laporan per staff</h3><div class="tablewrap"><table><thead><tr><th>Staff</th><th>Jumlah laporan</th><th>Belum selesai</th><th>Selesai</th></tr></thead><tbody id="staffSummary"></tbody></table></div></div>
+<div class="panel"><h3 class="section-title">Item yang perlu ditindaklanjuti</h3><div class="tablewrap"><table><thead><tr><th>Tanggal</th><th>Staff</th><th>Jenis</th><th>Supplier / Outlet / Pekerjaan</th><th>Detail</th><th>Status</th></tr></thead><tbody id="pendingSummary"></tbody></table></div></div>
+</section>
+<section id="input" class="hidden">
+<div class="panel"><h3 class="section-title">Informasi laporan</h3><div class="grid">
+<div class="field"><label>Nama karyawan</label><input id="employeeName" disabled></div><div class="field"><label>Tanggal laporan *</label><input id="reportDate" type="date"></div>
+<div class="field" style="grid-column:1/-1"><label>Pekerjaan harian / catatan</label><textarea id="task" placeholder="Tuliskan pekerjaan, progres, atau pekerjaan yang belum selesai..."></textarea></div>
+</div></div>
+<div class="panel"><h3 class="section-title">A. Supplier belum mengirim invoice</h3><div id="invoiceRows"></div><button class="secondary" id="addInvoiceBtn">＋ Tambah supplier</button></div>
+<div class="panel"><h3 class="section-title">B. Kendala Purchasing</h3><div id="purchaseRows"></div><button class="secondary" id="addPurchaseBtn">＋ Tambah kendala purchasing</button></div>
+<div class="panel"><h3 class="section-title">C. Kendala Outlet</h3><div id="outletRows"></div><button class="secondary" id="addOutletBtn">＋ Tambah kendala outlet</button></div>
+<div class="panel"><div class="grid">
+<div class="field"><label>Status laporan</label><select id="status"><option>Belum selesai</option><option>Dalam proses</option><option>Selesai</option></select></div>
+<div class="field"><label>Tindak lanjut</label><input id="followup" placeholder="PIC / tindakan berikutnya / keterangan"></div>
+<div class="field" style="grid-column:1/-1"><label>Link lampiran (opsional)</label><input id="attachmentUrl" type="url" placeholder="Tempel link Google Drive dokumen/foto (pastikan izin akses sesuai)"></div>
+</div><div class="actions"><button id="saveBtn">Simpan Laporan</button><button class="secondary" id="resetBtn">Kosongkan Form</button></div></div>
+</section>
+<section id="data" class="hidden"><div class="panel"><h3 class="section-title">Semua riwayat laporan</h3><p class="hint">Semua staff dapat melihat laporan. Staff hanya dapat menghapus laporan miliknya; Admin dapat menghapus semua laporan.</p>
+<div class="filters"><input id="search" placeholder="Cari staff, supplier, outlet, kendala..."><input id="filterDate" type="date"><select id="filterStatus"><option value="">Semua status</option><option>Belum selesai</option><option>Dalam proses</option><option>Selesai</option></select><button class="secondary" id="clearFilters">Reset filter</button><button id="exportBtn">⬇ Export Excel</button></div>
+<div class="tablewrap"><table><thead><tr><th>Tanggal</th><th>Staff</th><th>Pekerjaan</th><th>Invoice supplier</th><th>Kendala purchasing</th><th>Kendala outlet</th><th>Status</th><th>Aksi</th></tr></thead><tbody id="reportRows"></tbody></table></div></div></section>
+<section id="master" class="hidden"><div class="panel"><h3 class="section-title">Inisialisasi master data awal</h3><p class="hint">Jalankan satu kali oleh Admin untuk memasukkan 117 supplier, 1.372 outlet, dan 6 nama karyawan awal. Tidak menghapus data yang sudah ada.</p><input id="masterJsonFile" type="file" accept=".json,application/json" class="hidden"><button id="seedBtn">Pilih & impor master data awal</button><span id="seedStatus" class="hint"></span></div>
+<div class="grid">
+<div class="panel"><h3 class="section-title">Tambah karyawan</h3><div class="field"><label>Nama karyawan</label><input id="newEmployee" placeholder="Nama staff"></div><button class="actions" id="addEmployeeBtn">Tambah</button><div class="masterlist" id="employeeList"></div></div>
+<div class="panel"><h3 class="section-title">Tambah supplier</h3><div class="field"><label>Nama supplier</label><input id="newSupplier" placeholder="Nama supplier"><label>Kategori</label><input id="newSupplierCategory" placeholder="Kategori produk"></div><button class="actions" id="addSupplierBtn">Tambah</button><div class="masterlist" id="supplierList"></div></div>
+<div class="panel"><h3 class="section-title">Tambah outlet</h3><div class="field"><label>Nama outlet</label><input id="newOutlet" placeholder="Nama outlet"></div><button class="actions" id="addOutletMasterBtn">Tambah</button><div class="masterlist" id="outletList"></div></div>
+<div class="panel"><h3 class="section-title">Akun staff</h3><p class="hint">Buat akun melalui Firebase Console → Authentication → Add user. Setelah akun dibuat, tambahkan dokumen profil pada Firestore collection <b>users</b> dengan Document ID = UID akun.</p><p class="hint">Field wajib: <code>displayName</code> (string), <code>role</code> = <code>staff</code>, <code>active</code> = <code>true</code>.</p></div>
+</div></section>
+<footer class="hint">FNA SCM • Data disimpan pada database online Firebase.</footer>
+</div></div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js";
+import { getAuth, signInWithEmailAndPassword, onAuthStateChanged, signOut, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js";
+import { getFirestore, collection, doc, getDoc, getDocs, addDoc, setDoc, deleteDoc, query, orderBy, serverTimestamp, writeBatch } from "https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js";
+
+// 1) Ganti nilai konfigurasi ini dengan Firebase Web App config milik project Anda.
+const firebaseConfig = {
+  apiKey: "GANTI_DENGAN_API_KEY",
+  authDomain: "GANTI_DENGAN_PROJECT_ID.firebaseapp.com",
+  projectId: "GANTI_DENGAN_PROJECT_ID",
+  storageBucket: "GANTI_DENGAN_PROJECT_ID.firebasestorage.app",
+  messagingSenderId: "GANTI_DENGAN_MESSAGING_SENDER_ID",
+  appId: "GANTI_DENGAN_APP_ID"
+};
+
+const INITIAL = {"suppliers":[],"outlets":[],"employees":[]};
+const ISSUE_PUR = ["Double input","Kurang input","Salah turun","Gramasi over","Kendala purchasing lainnya"];
+const ISSUE_OUT = ["Tidak laporan purchase","Tidak isi DSC","Salah isi DSC","Leader ganti WA tidak update","Kendala outlet lainnya"];
+const $ = id => document.getElementById(id);
+let app, auth, db, currentUser=null, profile=null, reports=[], masters={employees:[],suppliers:[],outlets:[]};
+const isConfigured = !firebaseConfig.apiKey.startsWith("GANTI_") && !firebaseConfig.projectId.startsWith("GANTI_");
+
+if (isConfigured) {
+  app=initializeApp(firebaseConfig); auth=getAuth(app); db=getFirestore(app);
+  onAuthStateChanged(auth, async user => {
+    currentUser=user;
+    if (!user) { profile=null; $("loginView").classList.remove("hidden"); $("appView").classList.add("hidden"); return; }
+    try {
+      const snap=await getDoc(doc(db,"users",user.uid));
+      if(!snap.exists() || snap.data().active!==true) { await signOut(auth); $("loginMessage").textContent="Akun belum diaktifkan Admin. Hubungi Admin FNA SCM."; return; }
+      profile={uid:user.uid,...snap.data()};
+      $("loginView").classList.add("hidden"); $("appView").classList.remove("hidden");
+      $("userBadge").textContent=`${profile.displayName} • ${profile.role==="admin"?"Admin":"Staff"}`;
+      document.querySelectorAll(".admin-only").forEach(x=>x.classList.toggle("hidden",profile.role!=="admin"));
+      $("employeeName").value=profile.displayName;
+      await loadAll();
+    } catch(e) { showMessage("Gagal memuat profil: "+e.message,true); }
+  });
+} else {
+  $("loginMessage").textContent="Konfigurasi Firebase belum diisi. Ikuti README.md sebelum menjalankan website.";
+  $("loginBtn").disabled=true; $("forgotBtn").disabled=true;
+}
+
+$("loginBtn").onclick=async()=>{
+  $("loginMessage").textContent="";
+  try { await signInWithEmailAndPassword(auth,$("loginEmail").value.trim(),$("loginPassword").value); }
+  catch(e){ $("loginMessage").textContent=authError(e.code); }
+};
+$("forgotBtn").onclick=async()=>{
+  const email=$("loginEmail").value.trim();
+  if(!email){$("loginMessage").textContent="Isi email terlebih dahulu untuk menerima link reset password.";return;}
+  try{await sendPasswordResetEmail(auth,email);$("loginMessage").textContent="Link reset password sudah dikirim. Periksa inbox/spam email.";}
+  catch(e){$("loginMessage").textContent=authError(e.code);}
+};
+$("logoutBtn").onclick=()=>signOut(auth);
+function authError(code){return ({ "auth/invalid-credential":"Email atau password salah.","auth/too-many-requests":"Terlalu banyak percobaan. Coba beberapa saat lagi.","auth/network-request-failed":"Koneksi internet bermasalah."})[code]||"Login gagal: "+code;}
+function showMessage(msg,error=false){$("globalMessage").innerHTML=`<div class="toast ${error?"error":""}">${esc(msg)}</div>`;setTimeout(()=>$("globalMessage").replaceChildren(),5000);}
+function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function fmt(d){return d?new Date(d+"T00:00:00").toLocaleDateString("id-ID"):"—";}
+function options(arr,selected=""){return arr.map(x=>{let v=typeof x==="string"?x:x.name;return `<option value="${esc(v)}" ${v===selected?"selected":""}>${esc(v)}</option>`}).join("");}
+function switchTab(t){document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("active",b.dataset.tab===t));["dashboard","input","data","master"].forEach(x=>$(x).classList.toggle("hidden",x!==t));if(t==="dashboard")renderDashboard();if(t==="data")renderData();if(t==="master")renderMaster();}
+document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>switchTab(b.dataset.tab));
+$("reportDate").value=new Date().toLocaleDateString("en-CA");
+
+function addInvoiceRow(name="",date=""){const d=document.createElement("div");d.className="rowitem invoice";d.innerHTML=`<div class="field"><label>Supplier</label><select class="inv-name"><option value="">Pilih supplier</option>${options(masters.suppliers,name)}</select></div><div class="field"><label>Tanggal invoice/kiriman</label><input class="inv-date" type="date" value="${date}"></div><button class="danger remove-row">×</button>`;d.querySelector("button").onclick=()=>d.remove();$("invoiceRows").append(d);}
+function addPurchaseRow(){const d=document.createElement("div");d.className="rowitem";d.innerHTML=`<div class="field"><label>Jenis pihak</label><select class="party-type"><option>Supplier</option><option>Outlet</option></select></div><div class="field"><label>Nama supplier/outlet</label><select class="party-name"><option value="">Pilih pihak</option>${options(masters.suppliers)}</select></div><div class="field"><label>Jenis kendala</label><select class="purchase-kind"><option value="">Pilih kendala</option>${options(ISSUE_PUR)}</select></div><div class="field"><label>Tanggal kejadian</label><input class="issue-date" type="date"></div><button class="danger remove-row">×</button>`;
+d.querySelector(".party-type").onchange=e=>{let a=e.target.value==="Supplier"?masters.suppliers:masters.outlets;d.querySelector(".party-name").innerHTML='<option value="">Pilih pihak</option>'+options(a);};d.querySelector("button").onclick=()=>d.remove();$("purchaseRows").append(d);}
+function addOutletRow(){const d=document.createElement("div");d.className="rowitem invoice";d.innerHTML=`<div class="field"><label>Outlet</label><select class="outlet-name"><option value="">Pilih outlet</option>${options(masters.outlets)}</select></div><div class="field"><label>Tanggal kejadian</label><input class="issue-date" type="date"></div><div class="field"><label>Jenis kendala</label><select class="outlet-kind"><option value="">Pilih kendala</option>${options(ISSUE_OUT)}</select></div><button class="danger remove-row">×</button>`;d.querySelector("button").onclick=()=>d.remove();$("outletRows").append(d);}
+$("addInvoiceBtn").onclick=()=>addInvoiceRow();$("addPurchaseBtn").onclick=()=>addPurchaseRow();$("addOutletBtn").onclick=()=>addOutletRow();
+function resetForm(){$("task").value="";$("followup").value="";$("attachmentUrl").value="";$("status").value="Belum selesai";["invoiceRows","purchaseRows","outletRows"].forEach(id=>$(id).replaceChildren());addInvoiceRow();addPurchaseRow();addOutletRow();}
+$("resetBtn").onclick=resetForm;
+
+async function loadAll(){
+  await loadMasters();
+  const snap=await getDocs(query(collection(db,"reports"),orderBy("date","desc")));
+  reports=snap.docs.map(d=>({id:d.id,...d.data()}));
+  resetForm();renderDashboard();renderData();
+}
+async function loadMasters(){
+  const [e,s,o]=await Promise.all(["employees","suppliers","outlets"].map(c=>getDocs(collection(db,c))));
+  masters.employees=e.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>a.name.localeCompare(b.name));
+  masters.suppliers=s.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>a.name.localeCompare(b.name));
+  masters.outlets=o.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>a.name.localeCompare(b.name));
+}
+function flattenItems(r){let a=[];if(r.task)a.push([r.date,r.employeeName,"Pekerjaan",r.task,r.followup||"",r.status]);(r.invoices||[]).forEach(x=>a.push([x.date||r.date,r.employeeName,"Invoice supplier",x.name,"Belum diterima",r.status]));(r.purchase||[]).forEach(x=>a.push([x.date||r.date,r.employeeName,"Kendala Purchasing",`${x.partyType} — ${x.partyName}`,x.issue,r.status]));(r.outlets||[]).forEach(x=>a.push([x.date||r.date,r.employeeName,"Kendala Outlet",x.name,x.issue,r.status]));return a;}
+function renderDashboard(){
+$("sTotal").textContent=reports.length;$("sInv").textContent=reports.reduce((n,r)=>n+(r.invoices||[]).length,0);$("sPur").textContent=reports.reduce((n,r)=>n+(r.purchase||[]).length,0);$("sOut").textContent=reports.reduce((n,r)=>n+(r.outlets||[]).length,0);
+const staff=[...new Set([...masters.employees.map(x=>x.name),...reports.map(r=>r.employeeName)])];
+$("staffSummary").innerHTML=staff.map(name=>{let rs=reports.filter(r=>r.employeeName===name);return `<tr><td><b>${esc(name)}</b></td><td>${rs.length}</td><td>${rs.filter(r=>r.status!=="Selesai").length}</td><td>${rs.filter(r=>r.status==="Selesai").length}</td></tr>`}).join("")||'<tr><td colspan="4">Belum ada laporan</td></tr>';
+const pending=reports.flatMap(flattenItems).filter(x=>x[5]!=="Selesai").slice(0,100);
+$("pendingSummary").innerHTML=pending.map(x=>`<tr><td>${fmt(x[0])}</td><td>${esc(x[1])}</td><td>${esc(x[2])}</td><td>${esc(x[3])}</td><td>${esc(x[4])}</td><td><span class="pill">${esc(x[5])}</span></td></tr>`).join("")||'<tr><td colspan="6" class="muted">Tidak ada item tertunda.</td></tr>';
+}
+function renderData(){
+const q=$("search").value.toLowerCase(),date=$("filterDate").value,status=$("filterStatus").value;
+const rows=reports.filter(r=>(!date||r.date===date)&&(!status||r.status===status)&&(!q||JSON.stringify(r).toLowerCase().includes(q)));
+$("reportRows").innerHTML=rows.map(r=>{const canDelete=profile.role==="admin"||r.createdBy===currentUser.uid;return `<tr><td>${fmt(r.date)}</td><td>${esc(r.employeeName)}</td><td>${esc(r.task||"—")}${r.attachmentUrl?`<br><a target="_blank" rel="noopener" href="${esc(r.attachmentUrl)}">Lampiran</a>`:""}</td><td>${(r.invoices||[]).map(x=>`${esc(x.name)} (${fmt(x.date)})`).join("<br>")||"—"}</td><td>${(r.purchase||[]).map(x=>`${esc(x.partyType)} — ${esc(x.partyName)}: ${esc(x.issue)} (${fmt(x.date)})`).join("<br>")||"—"}</td><td>${(r.outlets||[]).map(x=>`${esc(x.name)} — ${esc(x.issue)} (${fmt(x.date)})`).join("<br>")||"—"}</td><td><span class="pill ${r.status==="Selesai"?"done":""}">${esc(r.status)}</span></td><td>${canDelete?`<button class="danger delete-report" data-id="${esc(r.id)}">Hapus</button>`:"—"}</td></tr>`}).join("")||'<tr><td colspan="8" class="muted">Belum ada laporan.</td></tr>';
+document.querySelectorAll(".delete-report").forEach(b=>b.onclick=()=>deleteReport(b.dataset.id));
+}
+$("search").oninput=renderData;$("filterDate").onchange=renderData;$("filterStatus").onchange=renderData;
+$("clearFilters").onclick=()=>{$("search").value=$("filterDate").value=$("filterStatus").value="";renderData();};
+async function deleteReport(id){if(!confirm("Hapus laporan ini?"))return;try{await deleteDoc(doc(db,"reports",id));reports=reports.filter(r=>r.id!==id);renderData();renderDashboard();showMessage("Laporan dihapus.");}catch(e){showMessage("Gagal menghapus: "+e.message,true);}}
+function readRows(){
+const invoices=[...$("invoiceRows").children].map(r=>({name:r.querySelector(".inv-name").value,date:r.querySelector(".inv-date").value})).filter(x=>x.name);
+const purchase=[...$("purchaseRows").children].map(r=>({partyType:r.querySelector(".party-type").value,partyName:r.querySelector(".party-name").value,issue:r.querySelector(".purchase-kind").value,date:r.querySelector(".issue-date").value})).filter(x=>x.partyName&&x.issue);
+const outlets=[...$("outletRows").children].map(r=>({name:r.querySelector(".outlet-name").value,issue:r.querySelector(".outlet-kind").value,date:r.querySelector(".issue-date").value})).filter(x=>x.name&&x.issue);
+return {invoices,purchase,outlets};
+}
+$("saveBtn").onclick=async()=>{
+const date=$("reportDate").value,task=$("task").value.trim(),items=readRows();
+if(!date){showMessage("Tanggal laporan wajib diisi.",true);return;}
+if(!task&&!items.invoices.length&&!items.purchase.length&&!items.outlets.length){showMessage("Isi minimal satu pekerjaan atau kendala.",true);return;}
+$("saveBtn").disabled=true;
+try{
+const record={date,employeeName:profile.displayName,createdBy:currentUser.uid,task,...items,status:$("status").value,followup:$("followup").value.trim(),attachmentUrl:$("attachmentUrl").value.trim(),createdAt:serverTimestamp(),updatedAt:serverTimestamp()};
+const ref=await addDoc(collection(db,"reports"),record);reports.unshift({id:ref.id,...record,createdAt:new Date()});resetForm();renderDashboard();renderData();switchTab("dashboard");showMessage("Laporan berhasil disimpan ke database pusat.");
+}catch(e){showMessage("Gagal menyimpan laporan: "+e.message,true);}finally{$("saveBtn").disabled=false;}
+};
+function renderMaster(){
+$("employeeList").innerHTML=masters.employees.map(x=>`<div>${esc(x.name)}</div>`).join("");
+$("supplierList").innerHTML=masters.suppliers.slice(0,250).map(x=>`<div><span>${esc(x.name)} <small class="muted">${esc(x.category||"")}</small></span></div>`).join("");
+$("outletList").innerHTML=masters.outlets.slice(0,250).map(x=>`<div>${esc(x.name)}</div>`).join("");
+}
+async function addMaster(collectionName,data){await addDoc(collection(db,collectionName),data);await loadMasters();renderMaster();resetForm();}
+$("addEmployeeBtn").onclick=async()=>{const name=$("newEmployee").value.trim();if(!name)return;try{await addMaster("employees",{name});$("newEmployee").value="";showMessage("Nama karyawan ditambahkan.");}catch(e){showMessage(e.message,true);}};
+$("addSupplierBtn").onclick=async()=>{const name=$("newSupplier").value.trim();if(!name)return;try{await addMaster("suppliers",{name,category:$("newSupplierCategory").value.trim()});$("newSupplier").value=$("newSupplierCategory").value="";showMessage("Supplier ditambahkan.");}catch(e){showMessage(e.message,true);}};
+$("addOutletMasterBtn").onclick=async()=>{const name=$("newOutlet").value.trim();if(!name)return;try{await addMaster("outlets",{name});$("newOutlet").value="";showMessage("Outlet ditambahkan.");}catch(e){showMessage(e.message,true);}};
+$("seedBtn").onclick=()=> $("masterJsonFile").click();
+$("masterJsonFile").onchange=async(event)=>{
+const file=event.target.files[0];if(!file)return;
+if(!confirm("Impor master data dari file yang dipilih? Koleksi yang sudah berisi data akan dilewati.")){event.target.value="";return;}
+$("seedBtn").disabled=true;$("seedStatus").textContent=" Membaca file dan memproses...";
+try{
+const payload=JSON.parse(await file.text());
+for(const col of ["suppliers","outlets","employees"]){
+const arr=payload[col]||[];const existing=await getDocs(collection(db,col));if(!existing.empty)continue;
+const normalized=col==="employees"?arr.map(x=>typeof x==="string"?{name:x}:x):arr;
+for(let i=0;i<normalized.length;i+=400){const batch=writeBatch(db);normalized.slice(i,i+400).forEach((item,j)=>{const ref=doc(collection(db,col),`${col}_${String(i+j+1).padStart(4,"0")}`);batch.set(ref,item);});await batch.commit();}
+}
+await loadMasters();renderMaster();resetForm();$("seedStatus").textContent=" Selesai. Master data berhasil dimuat.";showMessage("Master data awal berhasil dimuat.");
+}catch(e){$("seedStatus").textContent=" Gagal: "+e.message;showMessage("Impor gagal: "+e.message,true);}finally{$("seedBtn").disabled=false;event.target.value="";}
+};
+function exportExcel(){
+if(typeof XLSX==="undefined"){showMessage("Library Excel belum termuat. Periksa koneksi internet.",true);return;}
+const main=[],inv=[],pur=[],out=[];
+reports.forEach(r=>{main.push({"Tanggal Laporan":r.date,"Karyawan":r.employeeName,"Pekerjaan":r.task,"Status":r.status,"Tindak Lanjut":r.followup,"Link Lampiran":r.attachmentUrl});
+(r.invoices||[]).forEach(x=>inv.push({"Tanggal Laporan":r.date,"Karyawan":r.employeeName,"Supplier":x.name,"Tanggal Invoice/Kiriman":x.date,"Status":r.status}));
+(r.purchase||[]).forEach(x=>pur.push({"Tanggal Laporan":r.date,"Karyawan":r.employeeName,"Jenis Pihak":x.partyType,"Nama Supplier/Outlet":x.partyName,"Jenis Kendala":x.issue,"Tanggal Kejadian":x.date,"Status":r.status}));
+(r.outlets||[]).forEach(x=>out.push({"Tanggal Laporan":r.date,"Karyawan":r.employeeName,"Outlet":x.name,"Kendala Outlet":x.issue,"Tanggal Kejadian":x.date,"Status":r.status}));});
+const wb=XLSX.utils.book_new();const sheet=(n,d)=>XLSX.utils.book_append_sheet(wb,XLSX.utils.json_to_sheet(d.length?d:[{Info:"Belum ada data"}]),n);
+sheet("Laporan Harian",main);sheet("Invoice Supplier",inv);sheet("Kendala Purchasing",pur);sheet("Kendala Outlet",out);sheet("Master Karyawan",masters.employees);sheet("Master Supplier",masters.suppliers);sheet("Master Outlet",masters.outlets);XLSX.writeFile(wb,"FNA_SCM_Laporan.xlsx");
+}
+$("exportBtn").onclick=exportExcel;
+</script>
+</body></html>
